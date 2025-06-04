@@ -48,7 +48,8 @@ int main(int argc, char **argv) {
         savePPM(pixelarray,width*height*3,width,"scalar.ppm");
         
         printf("\nVector version:\n");
-        mandelbrotVector(xmin,xmax,ymin,ymax,maxiter,width,height,pixelarray);
+        // mandelbrotVector(xmin,xmax,ymin,ymax,maxiter,width,height,pixelarray);
+        mandelbrotScalar(xmin,xmax,ymin,ymax,maxiter,width,height,pixelarray);
         savePPM(pixelarray,width*height*3,width,"vector.ppm");
         return 0;
 }

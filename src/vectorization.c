@@ -172,82 +172,82 @@ void mandelbrotScalar(float xmin, float xmax, float ymin, float ymax, uint32_t m
   printf("Mandelbrot took: %.8lfs\nPixel Time: %.8lfs\n",time, time/((double)(height*width)));
 }
 
-void mandelbrotVector(float xmin, float xmax, float ymin, float ymax,
-                      uint32_t maxiter, uint32_t width, uint32_t height,
-                      uint8_t *pixelarray) {
+// void mandelbrotVector(float xmin, float xmax, float ymin, float ymax,
+//                       uint32_t maxiter, uint32_t width, uint32_t height,
+//                       uint8_t *pixelarray) {
 
-    double start = getCurTime();
+//     double start = getCurTime();
 
-    float dx = (xmax - xmin) / width;
-    float dy = (ymax - ymin) / height;
+//     float dx = (xmax - xmin) / width;
+//     float dy = (ymax - ymin) / height;
 
-    for (uint32_t i = 0; i < height; ++i) {
-        float yp = ymax - i * dy;
+//     for (uint32_t i = 0; i < height; ++i) {
+//         float yp = ymax - i * dy;
 
-        for (uint32_t j = 0; j < width; j += 8) {
-            __m256 xp_vec = _mm256_setr_ps(
-                xmin + j*dx, xmin + (j+1)*dx, xmin + (j+2)*dx, xmin + (j+3)*dx,
-                xmin + (j+4)*dx, xmin + (j+5)*dx, xmin + (j+6)*dx, xmin + (j+7)*dx);
+//         for (uint32_t j = 0; j < width; j += 8) {
+//             __m256 xp_vec = _mm256_setr_ps(
+//                 xmin + j*dx, xmin + (j+1)*dx, xmin + (j+2)*dx, xmin + (j+3)*dx,
+//                 xmin + (j+4)*dx, xmin + (j+5)*dx, xmin + (j+6)*dx, xmin + (j+7)*dx);
 
-            __m256 u_vec = _mm256_setzero_ps();
-            __m256 v_vec = _mm256_setzero_ps();
-            __m256 u2_vec = _mm256_setzero_ps();
-            __m256 v2_vec = _mm256_setzero_ps();
+//             __m256 u_vec = _mm256_setzero_ps();
+//             __m256 v_vec = _mm256_setzero_ps();
+//             __m256 u2_vec = _mm256_setzero_ps();
+//             __m256 v2_vec = _mm256_setzero_ps();
 
-            __m256 two = _mm256_set1_ps(2.0f);
-            __m256 four = _mm256_set1_ps(4.0f);
+//             __m256 two = _mm256_set1_ps(2.0f);
+//             __m256 four = _mm256_set1_ps(4.0f);
 
-            __m256i iter_counter = _mm256_setzero_si256();
-            __m256i active_mask = _mm256_set1_epi32(0xFFFFFFFF);
+//             __m256i iter_counter = _mm256_setzero_si256();
+//             __m256i active_mask = _mm256_set1_epi32(0xFFFFFFFF);
 
-            for (uint32_t k = 0; k < maxiter; ++k) {
-                // v = 2uv + yp
-                __m256 uv2 = _mm256_mul_ps(_mm256_mul_ps(u_vec, v_vec), two);
-                v_vec = _mm256_add_ps(uv2, _mm256_set1_ps(yp));
+//             for (uint32_t k = 0; k < maxiter; ++k) {
+//                 // v = 2uv + yp
+//                 __m256 uv2 = _mm256_mul_ps(_mm256_mul_ps(u_vec, v_vec), two);
+//                 v_vec = _mm256_add_ps(uv2, _mm256_set1_ps(yp));
 
-                // u = u² - v² + xp
-                u_vec = _mm256_add_ps(_mm256_sub_ps(u2_vec, v2_vec), xp_vec);
+//                 // u = u² - v² + xp
+//                 u_vec = _mm256_add_ps(_mm256_sub_ps(u2_vec, v2_vec), xp_vec);
 
-                // u² = u * u
-                u2_vec = _mm256_mul_ps(u_vec, u_vec);
-                // v² = v * v
-                v2_vec = _mm256_mul_ps(v_vec, v_vec);
+//                 // u² = u * u
+//                 u2_vec = _mm256_mul_ps(u_vec, u_vec);
+//                 // v² = v * v
+//                 v2_vec = _mm256_mul_ps(v_vec, v_vec);
 
-                // divergence check: u² + v² < 4
-                __m256 diverged = _mm256_cmp_ps(_mm256_add_ps(u2_vec, v2_vec), four, _CMP_LT_OQ);
+//                 // divergence check: u² + v² < 4
+//                 __m256 diverged = _mm256_cmp_ps(_mm256_add_ps(u2_vec, v2_vec), four, _CMP_LT_OQ);
                 
-                // increment iteration count only for non-diverged pixels
-                __m256i mask = _mm256_castps_si256(diverged);
-                iter_counter = _mm256_add_epi32(iter_counter, _mm256_and_si256(mask, _mm256_set1_epi32(1)));
+//                 // increment iteration count only for non-diverged pixels
+//                 __m256i mask = _mm256_castps_si256(diverged);
+//                 iter_counter = _mm256_add_epi32(iter_counter, _mm256_and_si256(mask, _mm256_set1_epi32(1)));
 
-                // update active mask
-                active_mask = _mm256_and_si256(active_mask, mask);
+//                 // update active mask
+//                 active_mask = _mm256_and_si256(active_mask, mask);
 
-                // exit early if all pixels have diverged
-                if (_mm256_testz_si256(active_mask, active_mask)) break;
-            }
+//                 // exit early if all pixels have diverged
+//                 if (_mm256_testz_si256(active_mask, active_mask)) break;
+//             }
 
-            int32_t iters[8];
-            _mm256_storeu_si256((__m256i*)iters, iter_counter);
+//             int32_t iters[8];
+//             _mm256_storeu_si256((__m256i*)iters, iter_counter);
 
-            for (int p = 0; p < 8 && j + p < width; ++p) {
-                uint32_t k = iters[p];
-                uint32_t pos = (i * width + j + p) * 3;
+//             for (int p = 0; p < 8 && j + p < width; ++p) {
+//                 uint32_t k = iters[p];
+//                 uint32_t pos = (i * width + j + p) * 3;
 
-                if (k >= maxiter) {
-                    pixelarray[pos] = 0x0;
-                    pixelarray[pos + 1] = 0x0;
-                    pixelarray[pos + 2] = 0x0;
-                } else {
-                    pixelarray[pos] = (uint8_t)(k & 255);
-                    pixelarray[pos + 1] = (uint8_t)((k >> 8) & 255);
-                    pixelarray[pos + 2] = (uint8_t)((k >> 16) & 255);
-                }
-            }
-        }
-    }
+//                 if (k >= maxiter) {
+//                     pixelarray[pos] = 0x0;
+//                     pixelarray[pos + 1] = 0x0;
+//                     pixelarray[pos + 2] = 0x0;
+//                 } else {
+//                     pixelarray[pos] = (uint8_t)(k & 255);
+//                     pixelarray[pos + 1] = (uint8_t)((k >> 8) & 255);
+//                     pixelarray[pos + 2] = (uint8_t)((k >> 16) & 255);
+//                 }
+//             }
+//         }
+//     }
 
-    double end = getCurTime();
-    double time = end - start;
-    printf("Mandelbrot took: %.8lfs\nPixel Time: %.8lfs\n", time, time / ((double)(height * width)));
-}
+//     double end = getCurTime();
+//     double time = end - start;
+//     printf("Mandelbrot took: %.8lfs\nPixel Time: %.8lfs\n", time, time / ((double)(height * width)));
+// }
