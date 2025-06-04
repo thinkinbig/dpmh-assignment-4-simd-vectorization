@@ -7,16 +7,7 @@
 #include <sys/mman.h>
 #include <string.h>
 #include <malloc.h>
-#include <cpuid.h>
 
-// 检查 CPU 是否支持 AVX2
-static int check_avx2_support() {
-    unsigned int eax, ebx, ecx, edx;
-    if (__get_cpuid(7, &eax, &ebx, &ecx, &edx)) {
-        return (ebx & bit_AVX2) != 0;
-    }
-    return 0;
-}
 
 // Takes an array of chars and converts (scalar) all uppercase chars to lowercase ones
 char *toLowerScalar(char *carray, uint32_t size) {
@@ -62,40 +53,68 @@ char *toLowerScalar(char *carray, uint32_t size) {
 // }
 
 // Takes an array of chars and converts (vector) all uppercase chars to lowercase ones
+// char *toLowerVector(char *carray, uint32_t size){
+//     // Step 1: align the array to 32 bytes (AVX2 alignment)
+//     if (!check_avx2_support()) {
+//         return toLowerScalar(carray, size);
+//     }
+//     uint32_t aligned_size = (size + 31) & ~31;
+//     // uint8_t *aligned_carray = mmap(NULL, aligned_size, PROT_READ | PROT_WRITE, 
+//     //                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+//     uint8_t *aligned_carray = (uint8_t *)memalign(32, aligned_size);
+//     memcpy(aligned_carray, carray, size);
+//     memset(aligned_carray + size, 0, aligned_size - size);
+
+//     // Step 2: convert the array to lowercase using AVX2 instructions
+//     for (uint32_t i = 0; i < aligned_size; i += 32) {
+//         __m256i chars = _mm256_load_si256((__m256i *)&aligned_carray[i]);
+//         // Check if the character is in the range 'A'-'Z'
+//         __m256i sub_a = _mm256_sub_epi8(chars, _mm256_set1_epi8('A'));
+//         __m256i sub_z = _mm256_sub_epi8(_mm256_set1_epi8('Z'), chars);
+//         __m256i is_upper = _mm256_and_si256(
+//             _mm256_cmpgt_epi8(sub_z, _mm256_set1_epi8(-1)),  // Check if <= 'Z'
+//             _mm256_cmpgt_epi8(sub_a, _mm256_set1_epi8(-1))   // Check if >= 'A'
+//         );
+//         // If the character is uppercase, add 32
+//         __m256i mask = _mm256_and_si256(is_upper, _mm256_set1_epi8(32));
+//         chars = _mm256_add_epi8(chars, mask);
+//         _mm256_store_si256((__m256i *)&aligned_carray[i], chars);
+//     }
+
+//     memcpy(carray, aligned_carray, size);
+//     // munmap(aligned_carray, aligned_size);
+//     free(aligned_carray);
+//     return carray;
+// }
+
 char *toLowerVector(char *carray, uint32_t size){
-    // Step 1: align the array to 32 bytes (AVX2 alignment)
-    if (!check_avx2_support()) {
-        return toLowerScalar(carray, size);
-    }
-    uint32_t aligned_size = (size + 31) & ~31;
-    // uint8_t *aligned_carray = mmap(NULL, aligned_size, PROT_READ | PROT_WRITE, 
-    //                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
-    uint8_t *aligned_carray = (uint8_t *)memalign(32, aligned_size);
+    // Step 1: align the array to 16 bytes (SSE alignment)
+    uint32_t aligned_size = (size + 15) & ~15;
+    uint8_t *aligned_carray = (uint8_t *)memalign(16, aligned_size);
     memcpy(aligned_carray, carray, size);
     memset(aligned_carray + size, 0, aligned_size - size);
 
-    // Step 2: convert the array to lowercase using AVX2 instructions
-    for (uint32_t i = 0; i < aligned_size; i += 32) {
-        __m256i chars = _mm256_load_si256((__m256i *)&aligned_carray[i]);
+    // Step 2: convert the array to lowercase using SSE4.2 instructions
+    for (uint32_t i = 0; i < aligned_size; i += 16) {
+        __m128i chars = _mm_load_si128((__m128i *)&aligned_carray[i]);
         // Check if the character is in the range 'A'-'Z'
-        __m256i sub_a = _mm256_sub_epi8(chars, _mm256_set1_epi8('A'));
-        __m256i sub_z = _mm256_sub_epi8(_mm256_set1_epi8('Z'), chars);
-        __m256i is_upper = _mm256_and_si256(
-            _mm256_cmpgt_epi8(sub_z, _mm256_set1_epi8(-1)),  // Check if <= 'Z'
-            _mm256_cmpgt_epi8(sub_a, _mm256_set1_epi8(-1))   // Check if >= 'A'
+        __m128i sub_a = _mm_sub_epi8(chars, _mm_set1_epi8('A'));
+        __m128i sub_z = _mm_sub_epi8(_mm_set1_epi8('Z'), chars);
+        __m128i is_upper = _mm_and_si128(
+            _mm_cmpgt_epi8(sub_z, _mm_set1_epi8(-1)),  // Check if <= 'Z'
+            _mm_cmpgt_epi8(sub_a, _mm_set1_epi8(-1))   // Check if >= 'A'
         );
         // If the character is uppercase, add 32
-        __m256i mask = _mm256_and_si256(is_upper, _mm256_set1_epi8(32));
-        chars = _mm256_add_epi8(chars, mask);
-        _mm256_store_si256((__m256i *)&aligned_carray[i], chars);
+        __m128i mask = _mm_and_si128(is_upper, _mm_set1_epi8(32));
+        chars = _mm_add_epi8(chars, mask);
+        _mm_store_si128((__m128i *)&aligned_carray[i], chars);
     }
-
     memcpy(carray, aligned_carray, size);
-    // munmap(aligned_carray, aligned_size);
     free(aligned_carray);
     return carray;
 }
 
+// Computes 
 // Computes Mandelbrot fractal 
 void mandelbrotScalar(float xmin, float xmax, float ymin, float ymax, uint32_t maxiter, uint32_t width, uint32_t height, uint8_t *pixelarray) {
     double start=getCurTime();
@@ -150,11 +169,6 @@ void mandelbrotScalar(float xmin, float xmax, float ymin, float ymax, uint32_t m
 void mandelbrotVector(float xmin, float xmax, float ymin, float ymax,
                       uint32_t maxiter, uint32_t width, uint32_t height,
                       uint8_t *pixelarray) {
-    if (!check_avx2_support()) {
-        printf("AVX2 not supported, falling back to scalar version\n");
-        mandelbrotScalar(xmin, xmax, ymin, ymax, maxiter, width, height, pixelarray);
-        return;
-    }
 
     double start = getCurTime();
 
