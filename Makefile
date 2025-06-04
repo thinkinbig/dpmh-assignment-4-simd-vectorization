@@ -1,4 +1,4 @@
-CLFAGS = -Iinclude -O2
+CLFAGS = -Iinclude -O2 -mavx2
 
 all: vector tester
 SRCV := $(addprefix src/, main.c vectorization.c prng.c helpers.c)

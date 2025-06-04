@@ -43,7 +43,12 @@ int main(int argc, char **argv) {
         }
         uint32_t height=(width*(ymax-ymin))/(xmax-xmin);
         uint8_t *pixelarray=(uint8_t*)malloc(width*height*3*sizeof(uint8_t));
+        printf("Scalar version:\n");
         mandelbrotScalar(xmin,xmax,ymin,ymax,maxiter,width,height,pixelarray);
-        savePPM(pixelarray,width*height*3*sizeof(uint8_t),width,argv[7]);
+        savePPM(pixelarray,width*height*3,width,"scalar.ppm");
+        
+        printf("\nVector version:\n");
+        mandelbrotVector(xmin,xmax,ymin,ymax,maxiter,width,height,pixelarray);
+        savePPM(pixelarray,width*height*3,width,"vector.ppm");
         return 0;
 }
