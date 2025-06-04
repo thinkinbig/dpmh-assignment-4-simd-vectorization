@@ -7,6 +7,16 @@
 #include <sys/mman.h>
 #include <string.h>
 #include <malloc.h>
+#include <cpuid.h>
+
+// 检查 CPU 是否支持 AVX2
+static int check_avx2_support() {
+    unsigned int eax, ebx, ecx, edx;
+    if (__get_cpuid(7, &eax, &ebx, &ecx, &edx)) {
+        return (ebx & bit_AVX2) != 0;
+    }
+    return 0;
+}
 
 // Takes an array of chars and converts (scalar) all uppercase chars to lowercase ones
 char *toLowerScalar(char *carray, uint32_t size) {
@@ -54,7 +64,9 @@ char *toLowerScalar(char *carray, uint32_t size) {
 // Takes an array of chars and converts (vector) all uppercase chars to lowercase ones
 char *toLowerVector(char *carray, uint32_t size){
     // Step 1: align the array to 32 bytes (AVX2 alignment)
-
+    if (!check_avx2_support()) {
+        return toLowerScalar(carray, size);
+    }
     uint32_t aligned_size = (size + 31) & ~31;
     // uint8_t *aligned_carray = mmap(NULL, aligned_size, PROT_READ | PROT_WRITE, 
     //                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
@@ -138,6 +150,12 @@ void mandelbrotScalar(float xmin, float xmax, float ymin, float ymax, uint32_t m
 void mandelbrotVector(float xmin, float xmax, float ymin, float ymax,
                       uint32_t maxiter, uint32_t width, uint32_t height,
                       uint8_t *pixelarray) {
+    if (!check_avx2_support()) {
+        printf("AVX2 not supported, falling back to scalar version\n");
+        mandelbrotScalar(xmin, xmax, ymin, ymax, maxiter, width, height, pixelarray);
+        return;
+    }
+
     double start = getCurTime();
 
     float dx = (xmax - xmin) / width;
