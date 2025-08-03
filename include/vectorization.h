@@ -3,6 +3,20 @@
 
 #include <stdint.h>
 
+
+union char_v512_t{
+    int8_t c[64];
+    int __attribute__((vector_size(64))) v;
+};
+
+union char_v256_t{
+    int8_t c[32];
+    int __attribute__((vector_size(32))) v;
+};
+
+typedef union char_v512_t char_v512_t;
+typedef union char_v256_t char_v256_t;
+
 // Returns the current time using CLOCK_MONOTONIC_RAW from Linux
 double getCurTime();
 
@@ -10,6 +24,8 @@ double getCurTime();
 int check_avx2_support();
 
 // Functions
+
+
 char *toLowerScalar(char *carray, uint32_t size);
 char *toLowerVector(char *carray, uint32_t size);
 void mandelbrotScalar(float xmin, float xmax, float ymin, float ymax, uint32_t maxiter, uint32_t width, uint32_t height, uint8_t *pixelarray);

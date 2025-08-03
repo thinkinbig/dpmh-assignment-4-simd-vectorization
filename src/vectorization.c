@@ -65,64 +65,146 @@ int check_avx512f_support() {
 
 
 
+
+
 //Takes an array of chars and converts (vector) all uppercase chars to lowercase ones
+// char *toLowerVector256(char *carray, uint32_t size){
+//     // Step 1: align the array to 32 bytes (AVX2 alignment)
+//     if (!check_avx2_support()) {
+//         return toLowerScalar(carray, size);
+//     }
+//     uint32_t aligned_size = (size + 31) & ~31;
+//     // uint8_t *aligned_carray = mmap(NULL, aligned_size, PROT_READ | PROT_WRITE, 
+//     //                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+//     uint8_t *aligned_carray = (uint8_t *)memalign(32, aligned_size);
+//     memcpy(aligned_carray, carray, size);
+//     memset(aligned_carray + size, 0, aligned_size - size);
+
+//     // Step 2: convert the array to lowercase using AVX2 instructions
+//     for (uint32_t i = 0; i < aligned_size; i += 32) {
+//         __m256i chars = _mm256_load_si256((__m256i *)&aligned_carray[i]);
+//         // Check if the character is in the range 'A'-'Z'
+//         __m256i sub_a = _mm256_sub_epi8(chars, _mm256_set1_epi8('A'));
+//         __m256i sub_z = _mm256_sub_epi8(_mm256_set1_epi8('Z'), chars);
+//         __m256i is_upper = _mm256_and_si256(
+//             _mm256_cmpgt_epi8(sub_z, _mm256_set1_epi8(-1)),  // Check if <= 'Z'
+//             _mm256_cmpgt_epi8(sub_a, _mm256_set1_epi8(-1))   // Check if >= 'A'
+//         );
+//         // If the character is uppercase, add 32
+//         __m256i mask = _mm256_and_si256(is_upper, _mm256_set1_epi8(32));
+//         chars = _mm256_add_epi8(chars, mask);
+//         _mm256_store_si256((__m256i *)&aligned_carray[i], chars);
+//     }
+
+//     memcpy(carray, aligned_carray, size);
+//     // munmap(aligned_carray, aligned_size);
+//     free(aligned_carray);
+//     return carray;
+// }
+
 char *toLowerVector256(char *carray, uint32_t size){
-    // Step 1: align the array to 32 bytes (AVX2 alignment)
-    if (!check_avx2_support()) {
-        return toLowerScalar(carray, size);
-    }
     uint32_t aligned_size = (size + 31) & ~31;
-    // uint8_t *aligned_carray = mmap(NULL, aligned_size, PROT_READ | PROT_WRITE, 
-    //                              MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
     uint8_t *aligned_carray = (uint8_t *)memalign(32, aligned_size);
     memcpy(aligned_carray, carray, size);
     memset(aligned_carray + size, 0, aligned_size - size);
 
-    // Step 2: convert the array to lowercase using AVX2 instructions
     for (uint32_t i = 0; i < aligned_size; i += 32) {
-        __m256i chars = _mm256_load_si256((__m256i *)&aligned_carray[i]);
-        // Check if the character is in the range 'A'-'Z'
-        __m256i sub_a = _mm256_sub_epi8(chars, _mm256_set1_epi8('A'));
-        __m256i sub_z = _mm256_sub_epi8(_mm256_set1_epi8('Z'), chars);
-        __m256i is_upper = _mm256_and_si256(
-            _mm256_cmpgt_epi8(sub_z, _mm256_set1_epi8(-1)),  // Check if <= 'Z'
-            _mm256_cmpgt_epi8(sub_a, _mm256_set1_epi8(-1))   // Check if >= 'A'
-        );
-        // If the character is uppercase, add 32
-        __m256i mask = _mm256_and_si256(is_upper, _mm256_set1_epi8(32));
-        chars = _mm256_add_epi8(chars, mask);
-        _mm256_store_si256((__m256i *)&aligned_carray[i], chars);
+        char_v256_t chars;
+        memcpy(&chars.c[0], &aligned_carray[i], 32);
+
+        char_v256_t sub_a, sub_z, is_upper, mask;
+        for (uint32_t j = 0; j < 32; j++) {
+            sub_a.c[j] = chars.c[j] - 'A';
+        }
+
+        for (uint32_t j = 0; j < 32; j++) {
+            sub_z.c[j] = 'Z' - chars.c[j];
+        }
+
+        for (uint32_t j = 0; j < 32; j++) {
+            is_upper.c[j] = (sub_z.c[j] >= 0) & (sub_a.c[j] >= 0);
+        }
+
+        for (uint32_t j = 0; j < 32; j++) {
+            mask.c[j] = is_upper.c[j] ? 32 : 0;
+        }
+
+        for (uint32_t j = 0; j < 32; j++) {
+            chars.c[j] += mask.c[j];
+        }
+
+        memcpy(&aligned_carray[i], &chars.c[0], 32);
     }
 
     memcpy(carray, aligned_carray, size);
-    // munmap(aligned_carray, aligned_size);
     free(aligned_carray);
     return carray;
 }
 
 // Takes an array of chars and converts (vector) all uppercase chars to lowercase ones
+// char *toLowerVector512(char *carray, uint32_t size){
+//     if (!check_avx2_support()) {
+//         return toLowerScalar(carray, size);
+//     }
+//     uint64_t aligned_size = (size + 63) & ~63;
+//     uint8_t *aligned_carray = (uint8_t *)memalign(64, aligned_size);
+//     memcpy(aligned_carray, carray, size);
+//     memset(aligned_carray + size, 0, aligned_size - size);
+
+//     for (uint64_t i = 0; i < aligned_size; i += 64) {
+//         __m512i chars = _mm512_load_si512((__m512i *)&aligned_carray[i]);
+
+//         __m512i sub_a = _mm512_sub_epi8(chars, _mm512_set1_epi8('A'));
+//         __m512i sub_z = _mm512_sub_epi8(_mm512_set1_epi8('Z'), chars);
+//         __mmask64 mask_z = _mm512_cmpgt_epi8_mask(sub_z, _mm512_set1_epi8(-1));  // Check if <= 'Z'
+//         __mmask64 mask_a = _mm512_cmpgt_epi8_mask(sub_a, _mm512_set1_epi8(-1));  // Check if >= 'A'
+//         __mmask64 is_upper_mask = mask_z & mask_a;
+//         __m512i is_upper = _mm512_movm_epi8(is_upper_mask);
+//         // If the character is uppercase, add 32
+//         __m512i mask = _mm512_and_si512(is_upper, _mm512_set1_epi8(32));
+//         chars = _mm512_add_epi8(chars, mask);
+//         _mm512_store_si512((__m512i *)&aligned_carray[i], chars);
+//     }
+
+//     memcpy(carray, aligned_carray, size);
+//     free(aligned_carray);
+//     return carray;
+// }
+
 char *toLowerVector512(char *carray, uint32_t size){
-    if (!check_avx2_support()) {
-        return toLowerScalar(carray, size);
-    }
     uint64_t aligned_size = (size + 63) & ~63;
     uint8_t *aligned_carray = (uint8_t *)memalign(64, aligned_size);
     memcpy(aligned_carray, carray, size);
     memset(aligned_carray + size, 0, aligned_size - size);
 
     for (uint64_t i = 0; i < aligned_size; i += 64) {
-        __m512i chars = _mm512_load_si512((__m512i *)&aligned_carray[i]);
+        char_v512_t chars;
+        memcpy(&chars.c[0], &aligned_carray[i], 64);
 
-        __m512i sub_a = _mm512_sub_epi8(chars, _mm512_set1_epi8('A'));
-        __m512i sub_z = _mm512_sub_epi8(_mm512_set1_epi8('Z'), chars);
-        __mmask64 mask_z = _mm512_cmpgt_epi8_mask(sub_z, _mm512_set1_epi8(-1));  // Check if <= 'Z'
-        __mmask64 mask_a = _mm512_cmpgt_epi8_mask(sub_a, _mm512_set1_epi8(-1));  // Check if >= 'A'
-        __mmask64 is_upper_mask = mask_z & mask_a;
-        __m512i is_upper = _mm512_movm_epi8(is_upper_mask);
-        // If the character is uppercase, add 32
-        __m512i mask = _mm512_and_si512(is_upper, _mm512_set1_epi8(32));
-        chars = _mm512_add_epi8(chars, mask);
-        _mm512_store_si512((__m512i *)&aligned_carray[i], chars);
+        char_v512_t sub_a, sub_z, is_upper, mask;
+
+        for (uint32_t j = 0; j < 64; j++) {
+            sub_a.c[j] = chars.c[j] - 'A';
+        }
+
+        for (uint32_t j = 0; j < 64; j++) {
+            sub_z.c[j] = 'Z' - chars.c[j];
+        }
+
+        for (uint32_t j = 0; j < 64; j++) {
+            is_upper.c[j] = (sub_z.c[j] >= 0) & (sub_a.c[j] >= 0);
+        }
+
+        for (uint32_t j = 0; j < 64; j++) {
+            mask.c[j] = is_upper.c[j] ? 32 : 0;
+        }
+
+        for (uint32_t j = 0; j < 64; j++) {
+            chars.c[j] += mask.c[j];
+        }
+
+        memcpy(&aligned_carray[i], &chars.c[0], 64);
+        
     }
 
     memcpy(carray, aligned_carray, size);
