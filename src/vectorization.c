@@ -115,8 +115,8 @@ char *toLowerVector512(char *carray, uint32_t size){
 
         __m512i sub_a = _mm512_sub_epi8(chars, _mm512_set1_epi8('A'));
         __m512i sub_z = _mm512_sub_epi8(_mm512_set1_epi8('Z'), chars);
-        __mmask64 mask_z = _mm512_cmp_epi8_mask(sub_z, _mm512_set1_epi8(-1), _MM_CMPINT_GT);  // Check if <= 'Z'
-        __mmask64 mask_a = _mm512_cmp_epi8_mask(sub_a, _mm512_set1_epi8(-1), _MM_CMPINT_GT);  // Check if >= 'A'
+        __mmask64 mask_z = _mm512_cmpgt_epi8_mask(sub_z, _mm512_set1_epi8(-1));  // Check if <= 'Z'
+        __mmask64 mask_a = _mm512_cmpgt_epi8_mask(sub_a, _mm512_set1_epi8(-1));  // Check if >= 'A'
         __mmask64 is_upper_mask = mask_z & mask_a;
         __m512i is_upper = _mm512_movm_epi8(is_upper_mask);
         // If the character is uppercase, add 32
