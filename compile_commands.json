@@ -1,0 +1,12 @@
+[
+  {
+    "directory": "/home/zeyuli/LRZ Sync+Share/DPMH/codes/assignment-4-simd-vectorization",
+    "command": "/usr/bin/gcc -Iinclude -O2 -mavx2 src/main.c src/vectorization.c src/prng.c src/helpers.c -o vector -lm",
+    "file": "src/vectorization.c"
+  },
+  {
+    "directory": "/home/zeyuli/LRZ Sync+Share/DPMH/codes/assignment-4-simd-vectorization", 
+    "command": "/usr/bin/gcc -Iinclude -O2 -mavx2 src/tester.c src/vectorization.c src/prng.c src/helpers.c src/CuTest.c -o tester -lm",
+    "file": "src/vectorization.c"
+  }
+] 

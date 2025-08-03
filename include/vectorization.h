@@ -6,6 +6,9 @@
 // Returns the current time using CLOCK_MONOTONIC_RAW from Linux
 double getCurTime();
 
+// Checks if the CPU supports AVX2 instructions
+int check_avx2_support();
+
 // Functions
 char *toLowerScalar(char *carray, uint32_t size);
 char *toLowerVector(char *carray, uint32_t size);

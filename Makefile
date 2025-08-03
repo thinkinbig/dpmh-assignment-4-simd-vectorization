@@ -1,16 +1,16 @@
-CLFAGS = -Iinclude -O2 -mavx2
+CFLAGS = -Iinclude -O2 -mavx2 -mavx512f -mavx512bw
 all: vector tester
 SRCV := $(addprefix src/, main.c vectorization.c prng.c helpers.c)
 SRCT := $(addprefix src/, tester.c vectorization.c prng.c helpers.c CuTest.c)
 
 vector: $(SRCV)
-	$(CC) $(CLFAGS) $(SRCV) -o vector -lm
+	$(CC) $(CFLAGS) $(SRCV) -o vector -lm
 
 tester: $(SRCT)
-	$(CC) $(CLFAGS) $(SRCT) -o tester -lm
+	$(CC) $(CFLAGS) $(SRCT) -o tester -lm
 
 debug: $(SRCV)
-	$(CC) $(CLFAGS) -g $(SRCV) -o vector -lm
+	$(CC) $(CFLAGS) -g $(SRCV) -o vector -lm
 
 .PHONY: clean
 clean:
